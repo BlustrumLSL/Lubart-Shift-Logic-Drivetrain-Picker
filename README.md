@@ -40,6 +40,7 @@ The page in your browser comes from the program itself, at `127.0.0.1`. That add
 
 **What you can check yourself**
 
+- Read the code: it is all in the folder [src](src). You can build the program yourself and get exactly the same file as the download, byte for byte. The steps are there.
 - Turn the internet off and open it. Everything works except the search for a new version.
 - Scan the file with your antivirus before you open it.
 - Close the page and look in Task Manager: the program is gone after about 15 seconds.
@@ -85,7 +86,7 @@ Found a mistake or have an idea? Write in [Issues](../../issues).
 
 **Що вона робить на твоєму комп'ютері.** Читає, де Steam тримає ігри, і файли модів Lubart Shift Logic. Записує лише маленький файл налаштувань, і то тільки якщо вибрати папку вручну або вимкнути гру. Під час відкриття питає в GitHub, чи є нова версія, до інших сайтів не звертається. Прав адміністратора, облікового запису чи входу у Steam не просить.
 
-Windows покаже «Невідомий видавець», бо в програми немає платного сертифіката: Windows справді не знає, хто її зробив. Якщо вирішиш запустити, натисни «Докладніше», потім «Усе одно запустити». Моди працюють і без цієї програми.
+Windows покаже «Невідомий видавець», бо в програми немає платного сертифіката: Windows справді не знає, хто її зробив. Якщо вирішиш запустити, натисни «Докладніше», потім «Усе одно запустити». Моди працюють і без цієї програми. Увесь код відкритий, його можна прочитати в папці [src](src).
 
 Усі моди в майстерні Steam: [ETS2](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=227300) · [ATS](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=270880)
 
@@ -99,7 +100,7 @@ Ein kostenloses Programm zu den Mods **Lubart Shift Logic** für ETS2 und ATS. W
 
 **Was es auf deinem Computer macht.** Es liest, wo Steam die Spiele ablegt, und die Dateien der Mods Lubart Shift Logic. Es schreibt nur eine kleine Datei mit Einstellungen, und nur wenn du selbst einen Ordner wählst oder ein Spiel abschaltest. Beim Öffnen fragt es GitHub nach einer neuen Version, andere Verbindungen baut es nicht auf. Es braucht keine Administratorrechte, kein Konto und keine Steam-Anmeldung.
 
-Windows meldet einen unbekannten Herausgeber, weil das Programm kein bezahltes Zertifikat hat: Windows weiß wirklich nicht, wer es gemacht hat. Wenn du es starten möchtest, klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Die Mods funktionieren auch ohne dieses Programm.
+Windows meldet einen unbekannten Herausgeber, weil das Programm kein bezahltes Zertifikat hat: Windows weiß wirklich nicht, wer es gemacht hat. Wenn du es starten möchtest, klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Die Mods funktionieren auch ohne dieses Programm. Der ganze Code ist offen und liegt im Ordner [src](src).
 
 Alle Mods im Steam Workshop: [ETS2](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=227300) · [ATS](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=270880)
 
@@ -113,7 +114,7 @@ Un programa gratuito para los mods **Lubart Shift Logic** de ETS2 y ATS. Elige t
 
 **Qué hace en tu ordenador.** Lee dónde guarda Steam los juegos y los archivos de los mods Lubart Shift Logic. Solo escribe un pequeño archivo de ajustes, y solo si tú eliges una carpeta o desactivas un juego. Al abrirse pregunta a GitHub si hay una versión nueva; no se conecta a ningún otro sitio. No pide permisos de administrador, ni cuenta, ni tu acceso a Steam.
 
-Windows avisa de un editor desconocido porque el programa no tiene un certificado de pago: Windows de verdad no sabe quién lo ha hecho. Si decides abrirlo, pulsa «Más información» y luego «Ejecutar de todas formas». Los mods funcionan también sin este programa.
+Windows avisa de un editor desconocido porque el programa no tiene un certificado de pago: Windows de verdad no sabe quién lo ha hecho. Si decides abrirlo, pulsa «Más información» y luego «Ejecutar de todas formas». Los mods funcionan también sin este programa. Todo el código es abierto y está en la carpeta [src](src).
 
 Todos los mods en Steam Workshop: [ETS2](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=227300) · [ATS](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=270880)
 
