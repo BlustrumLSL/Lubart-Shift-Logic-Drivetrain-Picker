@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (x, d = 0) => x.toLocaleString(LANGS[LI][2], { minimumFractionDigits: d, maximumFractionDigits: d });
 const KEY = 'lsl-picker', DEF = { game: 'ETS2', truck: 'daf.2021', sc: 'flat', fuel: 'diesel', kind: '', ret: 'any', rated: 1, tuned: 0, unit: '', engine: '', box: '', k: 1, c: '', oc: 0, tr: '', ot: 0, tm: 7, ch: 0, km: '' };
-let S = { ...DEF }, res, pick = [], cur, recom;
+let S = { ...DEF }, res, ref, pick = [], cur, recom;
 const ICON = {
   eco: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-12 15-2 0-3-1-3-1zm0 0c2-4 5-7 9-9"/>', bal: '<path d="M12 4v16M7 20h10M4 8h16M4 8l-2 6h5zM20 8l-3 6h5z"/>',
   flex: '<path d="M3 17c4 0 4-10 9-10s5 10 9 10M3 21h18"/>', pull: '<path d="M2 20l7-13 4 7 2-3 7 9z"/>' };
@@ -155,7 +155,7 @@ function cards() {
 }
 
 function measure(ei, b) { const e = prepEngine(D.E[ei]), g = D.G[b[0]], o = evaluate(e, g, b[1], job(), wheel(truck())); o.ei = ei; o.b = b;
-  if (o.ok) { o.land = landing(e, g); marks(o, e, g, job(), Math.min(res.best, cost(o, e, job()) || Infinity)); } return o; }
+  if (o.ok) { o.land = landing(e, g); const c = cost(o, e, job()) || Infinity; marks(o, e, g, job(), Math.min(ref.best, c), Math.min(res.best, c)); } return o; }
 const FAULT = {
   start: o => ['bad', tx('f.start', pct(nf(o.start)), pct(nf(+S.start)))],
   roll: o => ['warn', tx('f.roll', pct(nf(o.top, 1)), pct(nf(+S.roll, 1)))],
@@ -166,7 +166,7 @@ const FAULT = {
   hill: () => ['bad', tx('f.hill')] };
 
 function why(o) {
-  const J = job(), res = o.hill >= J.v - .01 ? tx('whyFull', grade(J.hill), o.hillGear) : o.hill ? tx('whySlow', grade(J.hill), uSpeed(o.hill), o.hillGear) : '';
+  const J = job(), res = o.hill >= J.v - .01 && o.hillGear === o.gear ? tx('whySame', grade(J.hill)) : o.hill >= J.v - .01 ? tx('whyFull', grade(J.hill), o.hillGear) : o.hill ? tx('whySlow', grade(J.hill), uSpeed(o.hill), o.hillGear) : '';
   return tx('why', uSpeed(J.v), nf(o.rpm), o.gear, o.N, pct(nf(o.load * 100)), pct(nf(o.top, 1))) + ' ' + res;
 }
 function delta(o, f, d, unit = '') { if (!recom || !recom.ok || o === recom) return ''; const x = f(o) - f(recom); return Math.abs(x) < .5 * 10 ** -d ? '' : `<span class="dl up">${x > 0 ? '+' : '−'}${nf(Math.abs(x), d)}${unit}</span>`; }
@@ -176,12 +176,15 @@ function detail() {
   const engines = [...new Set(st.e)].filter(i => fits(D.E[i], g) || i === o.ei).map(i => [i, D.E[i].n]).sort(byName);
   const boxes = [...new Set(st.b.filter(b => fits(e, D.G[b[0]])).map(b => b[0]))].map(i => [i, D.G[i].n + (D.G[i].rt ? ' · ' + tx('retTag') : '')]).sort(byName);
   const sib = st.b.filter(b => b[0] === o.b[0]).sort((a, b) => a[1] - b[1]), own = o !== recom;
-  const all = sib.map(b => b === o.b ? o : measure(o.ei, b)), top = Math.max(...all.map(x => x.ok ? x.score[k] : 0));
+  const all = sib.map(b => b === o.b ? o : measure(o.ei, b)), top = Math.max(...all.map(x => x.ok ? x.rel[k] : 0));
   const notes = !o.ok ? [['bad', tx('noCruise')]] : o.faults.map(f => FAULT[f[0]](o, e, g));
   if (o.ok && !notes.length) notes.push(['good', tx('allOk')]);
   if (!g.nm) notes.push(['info', tx('noRate')]); else if (g.q) notes.push(['info', tx('codeRate', nf(g.nm))]);
   const stat = (l, v, s) => `<div class="stat"><div class="lbl">${l}</div><div class="val">${v.replace(new RegExp(` (${tx('kwh100')}|${tx('kmh')}|${tx('l100')}|mph|mpg)`), ' <small>$1</small>')}</div><div class="sub">${s}</div></div>`;
-  const alt = rank(res, k, 12, true), short = tx('sh.' + STRATS[k].id);
+  const alt = rank(ref, k, 12, true), lead = ref.list.reduce((a, x) => x.cost && (!a || x.cost < a.cost) ? x : a, null), mile = imp() ? 1.609344 : 1;
+  if (ref !== res) { if (recom && !alt.some(x => x.ei === recom.ei)) alt.push(recom);   // the pinned engine is always in the table
+    if (o.ok && o.cost && lead && o.cost - lead.cost >= 1) notes.push(['info', tx(imp() ? 'pinMi' : 'pinKm', cash((o.cost - lead.cost) * mile), D.E[lead.ei].n)]); }
+  const short = tx('sh.' + STRATS[k].id);
   $('detail').innerHTML = `
   <section class="panel"><div class="panel-head"><h2>${own ? tx('ownBuild') : tx('st.' + STRATS[k].id)}</h2><div class="btn-row">
     ${own ? `<button type="button" class="btn secondary" id="back">${tx('back')}</button>` : ''}<button type="button" class="btn primary" id="copy">${tx('copy')}</button></div></div>
@@ -195,19 +198,19 @@ function detail() {
       ${stat(tx('sHill'), (o.hill ? uSpeed(o.hill) : tx('noGo')) + delta(o, x => x.hill / (imp() ? 1.609344 : 1), 0), o.hill ? tx('sHillS', o.hillGear, nf(o.hillRpm)) : '')}
       ${stat(tx('sStart'), pct(o.start >= 60 ? tx('over60') : nf(o.start)), tx('sStartS'))}
       ${o.fuel ? stat(tx('sFuel'), uFuel(o.fuel) + delta(o, x => 100 * x.fuel / recom.fuel, 1, pct('')), tx('sFuelS', uFuel(o.game))) : stat(tx('sEn'), nf(o.kw / job().v * 100) + ' ' + tx('kwh100'), tx('sEnS'))}
-      ${stat(tx('mF'), pct(nf(o.flex * 100)) + delta(o, x => x.flex * 100, 0), tx('sFlexS'))}
+      ${stat(tx('mF'), nf(o.sF) + delta(o, x => x.sF, 0), tx('sFlexS', pct(nf(o.flex * 100)), pct(nf(o.land * 100))))}
       ${stat(tx('sPrice'), cash(e.price + o.b[2]), tx('sPriceS', cash(o.b[2])) + (o.cost ? tx(imp() ? 'sCostMi' : 'sCostKm', cash(o.cost * (imp() ? 1.609344 : 1))) : ''))}</div>` : ''}</section>
   ${o.ok ? `<div class="two"><section class="panel"><div class="panel-head"><h2>${tx('cPull')}</h2></div><div class="chart" id="c1"></div>
     <div class="lg"><span><i style="--c:var(--a)"></i>${tx('gCruise')}</span><span><i style="--c:var(--gear)"></i>${tx('gOther')}</span><span><i style="--c:var(--flat)"></i>${tx('gFlat')}</span><span><i class="d" style="--c:var(--hill)"></i>${tx('gHill', grade(+S.hill))}</span></div></section>
     <section class="panel"><div class="panel-head"><h2>${tx('cEng')}</h2></div><div class="chart" id="c2"></div>
     <div class="lg"><span><i style="--c:var(--a)"></i>${tx('gTq')}</span><span><i class="b" style="--c:var(--win)"></i>${tx('gWin')}</span></div></section></div>` : ''}
   <section class="panel"><div class="panel-head"><h2>${tx('axles')}</h2><span class="muted">${tx('axlesS', short)}</span></div>
-    <div class="axles">${all.map((x, i) => `<button type="button" data-i="${i}" class="${x.b === o.b ? 'on' : ''} ${x.ok && x.score[k] === top && top > 0 ? 'best' : ''}" title="${x.ok ? tx('axT', nf(x.score[k]), x.gear, x.N) : tx('axNo')}">
-      <span class="col"><b style="height:${x.ok ? x.score[k].toFixed(0) : 0}%"></b></span><span class="r">${axle(x.b)}</span><span>${nf(x.topRpm)}</span></button>`).join('')}</div></section>
+    <div class="axles">${all.map((x, i) => `<button type="button" data-i="${i}" class="${x.b === o.b ? 'on' : ''} ${x.ok && x.rel[k] === top && top > 0 ? 'best' : ''}" title="${x.ok ? tx('axT', nf(x.score[k]), x.gear, x.N) : tx('axNo')}">
+      <span class="col"><b style="height:${x.ok ? x.rel[k].toFixed(0) : 0}%"></b></span><span class="r">${axle(x.b)}</span><span>${nf(x.topRpm)}</span></button>`).join('')}</div></section>
   <div class="sec-label">${tx('others', short)}</div>
   <div class="table-shell"><div class="table-scroll"><table class="grid dense"><thead><tr><th>${tx('engine')}</th><th>${tx('box')}</th>${['axle', 'thRpm', 'thTop', 'thHill', 'thFuel', 'thPrice', 'thMark'].map(x => `<th class="num">${tx(x)}</th>`).join('')}</tr></thead><tbody>
     ${alt.map((x, i) => `<tr data-i="${i}" tabindex="0" class="${x.ei === o.ei && x.b === o.b ? 'on' : ''}"><td class="cell-main">${esc(D.E[x.ei].n)}</td><td>${esc(D.G[x.b[0]].n)}</td><td class="num">${axle(x.b)}</td><td class="num">${nf(x.rpm)}</td><td class="num">${pct(nf(x.top, 1))}</td><td class="num">${uSpeed(x.hill)}</td><td class="num">${x.fuel ? uFuel(x.fuel) : tx('electric')}</td><td class="num">${cash(D.E[x.ei].price + x.b[2])}</td><td class="num">${nf(x.score[k])}</td></tr>`).join('')}</tbody></table></div></div>
-  <section class="panel" style="margin-top:16px"><details class="how"><summary>${tx('how')}</summary><ul>${[tx('h.data', nf(res.list.length)), tx('h.mass') + (truck().like ? tx('h.like') : ''), tx('h.drag', nf(wheel(truck()), 3)), tx('h.gear'), tx('h.fuel'),
+  <section class="panel" style="margin-top:16px"><details class="how"><summary>${tx('how')}</summary><ul>${[tx('h.data', nf(ref.list.length)), tx('h.mass') + (truck().like ? tx('h.like') : ''), tx('h.drag', nf(wheel(truck()), 3)), tx('h.gear'), tx('h.fuel'),
       tx('h.eco', dist(job().km), cash(job().fp, 2)), tx('h.str')].map(x => `<li>${x}</li>`).join('')}</ul></details></section>`;
   $('dE').onchange = ev => { cur = measure(+ev.target.value, o.b); draw(); };
   $('dG').onchange = ev => { const c = st.b.filter(b => b[0] === +ev.target.value), want = o.b[1] * g.r[g.r.length - 1];   // keep the cruise rpm as near as possible
@@ -269,7 +272,11 @@ function draw() {
   if (!recom) { $('cards').innerHTML = ''; $('detail').innerHTML = `<section class="panel empty"><b>${tx('none')}</b>${tx('noneS')}</section>`; return; }
   detail();
 }
-function calc() { res = search(truck(), set(), job(), filter()); pick = STRATS.map((_, k) => rank(res, k, 1)[0]); cur = null; draw(); }
+// A pinned engine or box is also compared with everything else that fits the conditions (ref)
+function calc() { const f = filter(), J = job(); res = ref = search(truck(), set(), J, f);
+  if (f.engine != null || f.box) { ref = search(truck(), set(), J, { ...f, engine: null, box: '' }); ref.best = Math.min(ref.best, res.best);
+    for (const o of res.list) marks(o, D.E[o.ei], D.G[o.b[0]], J, ref.best, res.best); }
+  pick = STRATS.map((_, k) => rank(res, k, 1)[0]); cur = null; draw(); }
 function all() { controls(); calc(); }
 let raf;
 const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(calc); };

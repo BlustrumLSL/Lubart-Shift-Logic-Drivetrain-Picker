@@ -59,6 +59,10 @@ function tref(e) {
   return refs.get(block(e));
 }
 function bsfc(e, T) { const f = D.fr * e.res; return 200 * e.k * (1 + f / T) / (1 + f / tref(e)); }
+// Fuel of the game for each kWh against rpm: measured in ATS with two engines, 2026-12-27 (MPS & BSFC 1.5, section 4.6). Flat up to 1350 rpm
+const GAME_RPM = [[1350, 1], [1450, 1.03], [1550, 1.05], [1650, 1.08], [1750, 1.11], [1950, 1.19]];
+function gameRpm(n) { const P = GAME_RPM; if (n <= P[0][0]) return 1; let i = 1; while (i < P.length - 1 && n > P[i][0]) i++;
+  const [a, x] = P[i - 1], [b, y] = P[i]; return x + (y - x) * (n - a) / (b - a); }
 // Money for 100 km: fuel + purchase price spread over the distance of ownership
 const cost = (o, e, job) => o.fuel ? o.fuel * job.fp + ((e.price || 0) + (o.b[2] || 0)) / job.km * 100 : null;
 
@@ -82,13 +86,16 @@ function evaluate(e, g, d, job, R, ent = entry(e, g)) {
   if (e.k) {
     const T = o.kw * 9549.2966 / o.rpm;
     o.fuel = o.kw * bsfc(e, T) / D.rho / job.v * 100;           // l/100 km, real-engine physics
-    o.game = o.kw * 200 * e.k / D.rho / job.v * 100;            // l/100 km, the game: fuel follows power only
+    o.game = o.kw * 200 * e.k * gameRpm(o.rpm) / D.rho / job.v * 100;   // l/100 km, the game
   }
   // Highest steady speed on the hill, best gear inside the working rpm range
   const hf = v => { let b = -1, bf = 0; for (let i = 0; i < N; i++) { const n = rpmAt(v, r[i] * d, R);
       if (n < e.lo[0] || n > e.pw[1]) continue; const f = force(e, r[i], d, n, R); if (f > bf) { bf = f; b = i; } } return [b, bf]; };
   o.hill = 0; o.hillGear = 0;
   for (let v = job.v; v >= 3; v -= 1) { const [b, f] = hf(v); if (b >= 0 && f >= drag(m, v, job.hill)) { o.hill = v; o.hillGear = b + 1; break; } }
+  // Shown gear: the highest one that holds this speed on the hill above its lower shift limit (no downshift without need)
+  if (o.hill) for (let i = N - 1; i >= 0; i--) { const n = rpmAt(o.hill, r[i] * d, R);
+    if (n >= lower(e, i, N) && n <= e.pw[1] && force(e, r[i], d, n, R) >= drag(m, o.hill, job.hill)) { o.hillGear = i + 1; break; } }
   o.hillRpm = o.hill ? rpmAt(o.hill, r[o.hillGear - 1] * d, R) : 0;
   // Start: clutch closes at 800 rpm (or idle if higher). Converter multiplies the torque.
   const Fs = torque(e, r[0], Math.max(D.clutch, e.idle || 0)) * (g.stall || 1) * r[0] * d * D.road.eta / R;
@@ -119,9 +126,11 @@ const STRATS = [
 const clamp = (x, a = 0, b = 100) => Math.min(b, Math.max(a, x));
 
 // Three marks 0-100, then faults that are the same for every strategy
-function marks(o, e, g, job, best) {
+// best = lowest cost of all engines for this truck. own = lowest cost inside the pinned choice: it sets the order and o.rel, or an expensive pinned engine has economy 0 everywhere
+function marks(o, e, g, job, best, own = best) {
   o.cost = cost(o, e, job);
-  o.sE = o.cost ? clamp(100 - 8 * 100 * (o.cost / best - 1)) : 50;
+  const eco = b => o.cost ? clamp(100 - 8 * 100 * (o.cost / b - 1)) : 50, rel = eco(own);
+  o.sE = eco(best);
   o.sP = 100 * (.6 * o.hill / job.v + .4 * Math.min(1, o.top / 3));
   o.sF = 100 * (.8 * o.flex + .2 * clamp((o.land - .6) / .35, 0, 1));
   const F = [];
@@ -134,8 +143,8 @@ function marks(o, e, g, job, best) {
   if (job.ret && !g.rt) F.push(['ret', 6]);
   if (!o.hill) F.push(['hill', 40]);
   o.faults = F; o.pen = F.reduce((a, x) => a + x[1], 0);
-  const raw = STRATS.map(s => s.w[0] * o.sE + s.w[1] * o.sP + s.w[2] * o.sF - o.pen);
-  o.score = raw.map(x => clamp(x));
+  const sum = E => STRATS.map(s => s.w[0] * E + s.w[1] * o.sP + s.w[2] * o.sF - o.pen), raw = sum(rel);
+  o.score = sum(o.sE).map(x => clamp(x)); o.rel = raw.map(x => clamp(x));
   // Order: a drivetrain that climbs the hill is always above one that does not. No clamp here, or hard cases all become 0.
   o.ord = raw.map(x => x - (o.hill ? 0 : 1000));
   return o;
@@ -192,4 +201,4 @@ function rank(res, k, limit, perEngine) {
 }
 // Axle that puts the cruise gear at a wanted rpm
 const idealAxle = (rpm, v, ratio, R) => rpm / rpmAt(v, ratio, R);
-if (typeof module !== 'undefined') module.exports = { drag, rpmAt, kmhAt, prepEngine, torque, lower, upper, force, landing, bsfc, evaluate, search, rank, STRATS, wheel, idealAxle, fits, entry, over, trailerOf, scenarioCargo, cost };
+if (typeof module !== 'undefined') module.exports = { drag, rpmAt, kmhAt, prepEngine, torque, lower, upper, force, landing, bsfc, evaluate, search, rank, STRATS, wheel, idealAxle, fits, entry, over, marks, trailerOf, scenarioCargo, cost };
