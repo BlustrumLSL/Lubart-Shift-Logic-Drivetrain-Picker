@@ -29,6 +29,8 @@ You need Windows and at least one of the mods below.
 
 ## The mods
 
+All mods in Steam Workshop: **[Euro Truck Simulator 2](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=227300)** · **[American Truck Simulator](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=270880)**
+
 | Euro Truck Simulator 2 | American Truck Simulator |
 |---|---|
 | [DAF](https://steamcommunity.com/sharedfiles/filedetails/?id=3849595322) | [International](https://steamcommunity.com/sharedfiles/filedetails/?id=3775641948) |
@@ -65,6 +67,8 @@ Found a mistake or have an idea? Write in [Issues](../../issues).
 
 Windows може написати «Невідомий видавець», бо програма без платного підпису. Натисни «Докладніше», потім «Усе одно запустити». Програма лише читає моди й нічого не змінює у Steam чи в грі.
 
+Усі моди в майстерні Steam: [ETS2](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=227300) · [ATS](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=270880)
+
 ## Deutsch
 
 Ein kostenloses Programm zu den Mods **Lubart Shift Logic** für ETS2 und ATS. Wähle Lkw und Strecke, gib das Gewicht der Ladung ein, und es findet Motor, Getriebe und Achse: für Sparsamkeit, Balance, Vielseitigkeit oder Zugkraft.
@@ -75,6 +79,8 @@ Ein kostenloses Programm zu den Mods **Lubart Shift Logic** für ETS2 und ATS. W
 
 Windows meldet vielleicht einen unbekannten Herausgeber, weil das Programm kein bezahltes Zertifikat hat. Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Das Programm liest die Mods nur und ändert nichts in Steam oder im Spiel.
 
+Alle Mods im Steam Workshop: [ETS2](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=227300) · [ATS](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=270880)
+
 ## Español
 
 Un programa gratuito para los mods **Lubart Shift Logic** de ETS2 y ATS. Elige camión y ruta, escribe el peso de la carga y encuentra el motor, la caja y el eje: para economía, equilibrio, adaptabilidad o tracción.
@@ -84,6 +90,8 @@ Un programa gratuito para los mods **Lubart Shift Logic** de ETS2 y ATS. Elige c
 3. Encuentra los juegos en Steam por sí solo. Si falta alguno, pregunta dónde está.
 
 Windows puede avisar de un editor desconocido, porque el programa no tiene un certificado de pago. Pulsa «Más información» y luego «Ejecutar de todas formas». El programa solo lee los mods y no cambia nada en Steam ni en el juego.
+
+Todos los mods en Steam Workshop: [ETS2](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=227300) · [ATS](https://steamcommunity.com/id/DeBlud/myworkshopfiles/?appid=270880)
 
 ---
 
