@@ -1,0 +1,39 @@
+<header class="top"><h1 data-t="title"></h1><p data-t="intro"></p>
+<div class="up" id="up" role="status" hidden></div><div class="srcw"><button type="button" class="src" id="src" aria-expanded="false" aria-controls="srcBox"></button><div class="srcbox" id="srcBox" hidden></div></div><div class="seg lang" id="lang" role="group" data-ta="lang"></div></header>
+<div class="ask" id="ask" role="status" hidden></div>
+<main><div class="lay">
+<aside class="panel ctl" data-ta="conditions">
+  <div class="field"><label data-t="game"></label><div class="seg wide" id="game"></div></div>
+  <div class="field"><label for="truck" data-t="truck"></label><select class="select filled" id="truck"></select><span class="hint" id="cntHint"></span></div>
+  <div class="field"><label data-t="scenario"></label><div class="chips" id="sc"></div></div>
+  <div class="load">
+    <div class="rng"><label for="cT" id="cL"></label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" id="cT"><span id="cU"></span></span><input type="range" id="c" data-ta="cargoSl"></div>
+    <div class="field" id="trBox"><label for="tr" data-t="trailer"></label><select class="select filled" id="tr"></select><select class="select filled" id="tv" data-ta="trSize"></select>
+      <span class="num own" id="tmBox"><label for="tmT" data-t="trEmpty"></label><input type="text" inputmode="decimal" autocomplete="off" id="tmT"><span id="tmU"></span></span></div>
+    <div id="sum" aria-live="polite"></div>
+  </div>
+  <div class="rng"><label for="v" data-t="speed"></label><output id="vO"></output><input type="range" id="v"></div>
+  <div class="rng"><label for="hill" data-t="hill"></label><output id="hillO"></output><input type="range" id="hill" min="1" max="14" step="0.5"></div>
+  <details id="more"><summary data-t="more"></summary>
+    <div class="field"><label for="ch" data-t="chassis"></label><select class="select filled" id="ch"></select></div>
+    <div class="rng"><label for="roll" data-t="roll"></label><output id="rollO"></output><input type="range" id="roll" min="0.5" max="4" step="0.1"></div>
+    <div class="rng"><label for="start" data-t="start"></label><output id="startO"></output><input type="range" id="start" min="5" max="40" step="1"></div>
+    <div class="field"><label for="km" data-t="km"></label><select class="select filled" id="km"></select></div>
+    <div class="field"><label for="fuel" data-t="fuel"></label><select class="select filled" id="fuel"></select></div>
+    <div class="field"><label for="kind" data-t="box"></label><select class="select filled" id="kind">
+      <option value="road" data-t="kRoad"></option><option value="a" data-t="kA"></option><option value="m" data-t="kM"></option><option value="c" data-t="kC"></option><option value="any" data-t="kAny"></option></select></div>
+    <div class="field"><label for="ret" data-t="ret"></label><select class="select filled" id="ret"><option value="any" data-t="rAny"></option><option value="yes" data-t="rYes"></option><option value="no" data-t="rNo"></option></select></div>
+    <div class="field"><label for="engine" data-t="pinE"></label><select class="select filled" id="engine"></select></div>
+    <div class="field"><label for="box" data-t="pinB"></label><select class="select filled" id="box"></select></div>
+    <label class="check"><input type="checkbox" id="rated"> <span data-t="rated"></span></label>
+    <label class="check"><input type="checkbox" id="tuned"> <span data-t="tuned"></span></label>
+    <div class="field"><label data-t="units"></label><div class="seg wide" id="unit"></div></div>
+  </details>
+  <button type="button" class="btn secondary" id="reset" data-t="reset"></button>
+</aside>
+<div class="res">
+  <div class="cards" id="cards" role="radiogroup" data-ta="strategy"></div>
+  <div id="detail"></div>
+</div></div>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
