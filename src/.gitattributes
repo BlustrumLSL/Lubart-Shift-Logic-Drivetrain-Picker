@@ -1,0 +1,2 @@
+# Git must not change line ends, or the built program is not the same byte for byte
+* -text
