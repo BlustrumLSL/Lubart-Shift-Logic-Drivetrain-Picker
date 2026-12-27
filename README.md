@@ -57,10 +57,10 @@ All mods in Steam Workshop: **[Euro Truck Simulator 2](https://steamcommunity.co
 |---|---|
 | [DAF](https://steamcommunity.com/sharedfiles/filedetails/?id=3849595322) | [International](https://steamcommunity.com/sharedfiles/filedetails/?id=3775641948) |
 | [Ford](https://steamcommunity.com/sharedfiles/filedetails/?id=3772188648) | [Kenworth](https://steamcommunity.com/sharedfiles/filedetails/?id=3863825594) |
-| [IVECO](https://steamcommunity.com/sharedfiles/filedetails/?id=3763269365) | [Peterbilt](https://steamcommunity.com/sharedfiles/filedetails/?id=3852895430) |
-| [MAN](https://steamcommunity.com/sharedfiles/filedetails/?id=3750858123) | [Volvo](https://steamcommunity.com/sharedfiles/filedetails/?id=3772676607) |
-| [Mercedes-Benz](https://steamcommunity.com/sharedfiles/filedetails/?id=3769833696) | [Western Star](https://steamcommunity.com/sharedfiles/filedetails/?id=3776165645) |
-| [Renault](https://steamcommunity.com/sharedfiles/filedetails/?id=3752055485) | |
+| [IVECO](https://steamcommunity.com/sharedfiles/filedetails/?id=3763269365) | [Mack](https://steamcommunity.com/sharedfiles/filedetails/?id=3864400932) |
+| [MAN](https://steamcommunity.com/sharedfiles/filedetails/?id=3750858123) | [Peterbilt](https://steamcommunity.com/sharedfiles/filedetails/?id=3852895430) |
+| [Mercedes-Benz](https://steamcommunity.com/sharedfiles/filedetails/?id=3769833696) | [Volvo](https://steamcommunity.com/sharedfiles/filedetails/?id=3772676607) |
+| [Renault](https://steamcommunity.com/sharedfiles/filedetails/?id=3752055485) | [Western Star](https://steamcommunity.com/sharedfiles/filedetails/?id=3776165645) |
 | [Scania](https://steamcommunity.com/sharedfiles/filedetails/?id=3803700844) | |
 | [Volvo](https://steamcommunity.com/sharedfiles/filedetails/?id=3749936389) | |
 
