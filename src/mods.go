@@ -53,6 +53,8 @@ type engine struct {
 	Sn    float64  `json:"sn,omitempty"`
 	Sr    float64  `json:"sr,omitempty"`
 	Sc    []point  `json:"sc,omitempty"`
+	Eb    float64  `json:"eb"`
+	Er    *point   `json:"er"`
 }
 
 type gearset struct {
@@ -181,7 +183,7 @@ func readEngine(path string) *engine {
 	e := &engine{N: s.text("name"), F: strings.TrimSuffix(filepath.Base(path), ".sii"), Nm: s.val("torque", 0), C: s.points("torque_curve[]"),
 		Lo: s.pair("rpm_range_low_gear"), Hi: s.pair("rpm_range_high_gear"), Pw: s.pair("rpm_range_power"), Lim: s.val("rpm_limit", 0), Idle: s.num("rpm_idle"),
 		Res: s.val("resistance_torque", 0), K: s.val("consumption_coef", 0), Vol: s.num("volume"), Price: s.num("price"), T: s.text("type"),
-		A: flag01(s.text("part_type") == "aftermarket")}
+		A: flag01(s.text("part_type") == "aftermarket"), Eb: s.val("engine_brake", 0), Er: s.pair("rpm_range_engine_brake")}
 	if e.Sn = s.val("secondary_torque", 0); e.Sn != 0 {
 		e.Sr = s.val("secondary_torque_gear_ratio", 1)
 		if e.Sc = s.points("secondary_torque_curve[]"); e.Sc == nil {

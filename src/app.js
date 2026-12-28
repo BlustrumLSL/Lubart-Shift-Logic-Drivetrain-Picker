@@ -1,7 +1,7 @@
 // Page code. The calculation is in model.js, all words are in lang.js.
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (x, d = 0) => x.toLocaleString(LANGS[LI][2], { minimumFractionDigits: d, maximumFractionDigits: d });
-const KEY = 'lsl-picker', DEF = { game: 'ETS2', truck: 'daf.2021', sc: 'flat', fuel: 'diesel', kind: '', ret: 'any', rated: 1, tuned: 0, unit: '', engine: '', box: '', k: 1, c: '', oc: 0, tr: '', ot: 0, tm: 7, ch: 0, km: '' };
+const KEY = 'lsl-picker', DEF = { game: 'ETS2', truck: 'daf.2021', sc: 'flat', fuel: 'any', fa: 1, kind: '', ret: 'any', rated: 1, tuned: 0, unit: '', engine: '', box: '', k: 1, c: '', oc: 0, tr: '', ot: 0, tm: 7, ch: 0, km: '' };
 let S = { ...DEF }, res, ref, pick = [], cur, recom;
 const ICON = {
   eco: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-12 15-2 0-3-1-3-1zm0 0c2-4 5-7 9-9"/>', bal: '<path d="M12 4v16M7 20h10M4 8h16M4 8l-2 6h5zM20 8l-3 6h5z"/>',
@@ -33,12 +33,14 @@ function fit() {
   if (!+S.oc || S.c === '' || !isFinite(S.c)) { S.oc = 0; S.c = S.tr === 'none' && s.c == null ? 0 : scenarioCargo(s, truck().ch[S.ch][1] / 1000, trl(), imp() ? 100 / LB : .1); }
 }
 const job = () => ({ km: +S.km || D.own, fp: D.fp[S.game], t: mass().all, v: +S.v, hill: +S.hill, roll: +S.roll, start: +S.start, ret: sc().ret, empty: mass().empty });
-const filter = () => ({ fuel: S.fuel, kind: S.kind || (truck().bus ? 'any' : 'road'), ret: S.ret, rated: +S.rated, tuned: +S.tuned, engine: S.engine === '' ? null : +S.engine, box: S.box || null });
+const filter = () => ({ fuel: S.fuel, kind: S.kind || 'any', ret: S.ret, rated: +S.rated, tuned: +S.tuned, engine: S.engine === '' ? null : +S.engine, box: S.box || null });
 
 function useScenario(id) { const s = D.sc[cls()].find(x => x.id === id) || D.sc[cls()][0]; Object.assign(S, { sc: s.id, v: s.v, hill: s.hill, roll: s.roll, start: s.start }); if (s.load) { S.oc = S.ot = 0; S.tr = ''; } fit(); }
 function load() {
-  try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { }
-  if (location.hash.length > 2) S = { ...S, ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
+  // Conditions saved before the choice "any fuel" have no fa: diesel there was only the old default
+  const old = o => { if (!o.fa) delete o.fuel; return o; };
+  try { S = { ...DEF, ...old(JSON.parse(localStorage.getItem(KEY) || '{}')) }; } catch (e) { }
+  if (location.hash.length > 2) S = { ...S, ...old(Object.fromEntries(new URLSearchParams(location.hash.slice(1)))) };
   S.k = Math.min(3, Math.max(0, +S.k || 0));
   if (!D.T.some(t => t.game === S.game)) Object.assign(S, { game: D.T[0].game, truck: '', v: '', ch: 0, oc: 0, ot: 0, tr: '', box: '', engine: '' });   // this game was taken away: usual conditions of the other one
   S.truck = truck().id; clean();
@@ -50,7 +52,7 @@ function load() {
 function clean() {
   if (S.engine !== '' && !set().e.includes(+S.engine)) S.engine = '';
   if (S.box && !set().b.some(b => D.G[b[0]].n === S.box)) S.box = '';
-  if (!set().e.some(i => D.E[i].t === S.fuel)) S.fuel = 'diesel';
+  if (!set().e.some(i => D.E[i].t === S.fuel)) S.fuel = 'any';
 }
 // Language: the saved choice, else the language of the browser, else English
 function setLang(id) { LI = Math.max(0, LANGS.findIndex(l => l[0] === id)); try { localStorage.setItem(KEY + '-lang', LANGS[LI][0]); } catch (e) { } }
@@ -113,7 +115,7 @@ function controls() {
   for (const id of ['v', 'hill', 'roll', 'start']) { const el = $(id); if (mx[id]) [el.min, el.max, el.step] = mx[id]; el.step = id === 'v' ? 'any' : el.step; el.value = S[id]; }
   outputs();
   $('km').innerHTML = opts([100, 300, 500, 1000].map(x => [x * 1000, dist(x * 1000)]), +S.km || D.own);
-  $('fuel').innerHTML = opts([...new Set(st.e.map(i => D.E[i].t))].sort().map(x => [x, tx(x)]), S.fuel);
+  $('fuel').innerHTML = opts([['any', tx('fAny')]].concat([...new Set(st.e.map(i => D.E[i].t))].sort().map(x => [x, tx(x)])), S.fuel);
   $('kind').value = filter().kind; $('ret').value = S.ret; $('rated').checked = +S.rated; $('tuned').checked = +S.tuned;
   $('engine').innerHTML = opts([['', tx('anyE')]].concat([...new Set(st.e)].map(i => [i, D.E[i].n]).sort(byName)), S.engine);
   $('box').innerHTML = opts([['', tx('kAny')]].concat([...new Set(st.b.map(b => D.G[b[0]].n))].sort().map(n => [n, n])), S.box);
@@ -146,19 +148,21 @@ function gauge(o, e) {
   return `<svg class="gauge" viewBox="14 6 172 108" aria-hidden="true"><path class="rim" d="${arc(0, max, 78)}"/><path class="red" d="${arc(e.lim, max, 78)}"/><path class="lit" d="${arc(e.hi[0], e.pw[1], 78)}"/>${t}<path class="ndl" d="M${P(o.rpm, -10)}L${P(o.rpm, 70)}"/><circle class="hub" cx="100" cy="88" r="7"/></svg>`;
 }
 const cnt = (n, key) => { const [a, b, c] = tx(key).split('|'), x = n % 100, y = n % 10; return nf(n) + ' ' + (!c ? (n === 1 ? a : b) : x > 10 && x < 20 ? c : y === 1 ? a : y > 1 && y < 5 ? b : c); };
+const use = x => !x.ok ? tx('noGo') : x.fuel ? uFuel(x.fuel) : nf(x.kw / x.v * 100) + ' ' + tx('kwh100');
+const dist100 = () => tx(imp() ? 'per100mi' : 'per100km');
 const bar = (l, v) => `<div><span>${l}</span><i><b style="width:${v.toFixed(0)}%"></b></i><span>${v.toFixed(0)}</span></div>`;
 function cards() {
   $('cards').innerHTML = STRATS.map((s, k) => { const o = pick[k]; if (!o) return ''; const e = D.E[o.ei], g = D.G[o.b[0]], bad = ['hill', 'start', 'rate'].map(n => o.faults.find(f => f[0] === n)).find(Boolean);
     return `<button type="button" class="pick s-${s.id}" role="radio" aria-checked="${k === S.k}" data-k="${k}"><span class="ttl">${tx('st.' + s.id)}${icon(s.id)}</span>${gauge(o, e)}<span class="rpm">${nf(o.rpm)} <small>${tx('atCruise')}</small></span><span class="eng">${esc(e.n)}</span><span class="gb">${esc(g.n)}</span>
-      <span class="ax"><small>${tx('axleLow')}</small>${axle(o.b)}</span><span class="bars">${bar(tx('mE'), o.sE)}${bar(tx('mP'), o.sP)}${bar(tx('mF'), o.sF)}</span>${bad ? `<span class="no">✕ ${tx('no.' + bad[0])}</span>` : ''}</button>`; }).join('');
+      <span class="ax"><small>${tx('axleLow')}</small>${axle(o.b)}</span><span class="bars">${bar(tx('mE'), o.sE)}${bar(tx('mP'), o.sP)}${bar(tx('mF'), o.sF)}${bar(tx('mD'), o.sD)}</span>${bad ? `<span class="no">✕ ${tx('no.' + bad[0])}</span>` : ''}</button>`; }).join('');
   $('cards').onclick = e => { const b = e.target.closest('.pick'); if (b) { S.k = +b.dataset.k; cur = null; draw(); } };
 }
 
 function measure(ei, b) { const e = prepEngine(D.E[ei]), g = D.G[b[0]], o = evaluate(e, g, b[1], job(), wheel(truck())); o.ei = ei; o.b = b;
-  if (o.ok) { o.land = landing(e, g); const c = cost(o, e, job()) || Infinity; marks(o, e, g, job(), Math.min(ref.best, c), Math.min(res.best, c)); } return o; }
+  if (o.ok) { loads(o, e, g, b[1], truck(), job(), wheel(truck())); const c = cost(o, e, job()) || Infinity; marks(o, e, g, job(), Math.min(ref.best, c), ref.top, Math.min(res.best, c), res.reach); } return o; }
 const FAULT = {
   start: o => ['bad', tx('f.start', pct(nf(o.start)), pct(nf(+S.start)))],
-  roll: o => ['warn', tx('f.roll', pct(nf(o.top, 1)), pct(nf(+S.roll, 1)))],
+  roll: o => o.reach ? ['warn', tx('f.rollMax', pct(nf(o.top, 1)), pct(nf(+S.roll, 1)), pct(nf(o.reach, 1)))] : ['warn', tx('f.roll', pct(nf(o.top, 1)), pct(nf(+S.roll, 1)))],
   gear: o => ['warn', tx('f.gear', o.gear, o.N)],
   rpm: () => ['warn', tx('f.rpm')],
   rate: (o, e, g) => ['bad', tx('f.rate', nf(e.nm), nf(g.nm))],
@@ -193,12 +197,13 @@ function detail() {
       <div class="field"><label for="dA">${tx('axle')}</label><select class="select filled" id="dA">${opts(sib.map((b, i) => [i, axle(b)]), sib.indexOf(o.b))}</select></div></div>
     ${o.ok ? `<p class="why">${why(o)}</p>` : ''}<div class="notes">${notes.map(n => `<span class="badge ${n[0]}">${n[1]}</span>`).join('')}</div>
     ${o.ok ? `<div class="facts">
-      ${stat(tx('sRpm'), nf(o.rpm) + delta(o, x => x.rpm, 0), tx('sRpmS', o.gear, o.N))}
+      ${stat(tx('sRpm'), nf(o.rpm) + delta(o, x => x.rpm, 0), tx('sRpmS', o.gear, o.N) + (o.gear > 1 ? tx('sRpmF', uSpeed(o.from)) : ''))}
       ${stat(tx('sTop'), pct(nf(o.top, 1)) + delta(o, x => x.top, 1), tx('sTopS'))}
       ${stat(tx('sHill'), (o.hill ? uSpeed(o.hill) : tx('noGo')) + delta(o, x => x.hill / (imp() ? 1.609344 : 1), 0), o.hill ? tx('sHillS', o.hillGear, nf(o.hillRpm)) : '')}
       ${stat(tx('sStart'), pct(o.start >= 60 ? tx('over60') : nf(o.start)), tx('sStartS'))}
       ${o.fuel ? stat(tx('sFuel'), uFuel(o.fuel) + delta(o, x => 100 * x.fuel / recom.fuel, 1, pct('')), tx('sFuelS', uFuel(o.game))) : stat(tx('sEn'), nf(o.kw / job().v * 100) + ' ' + tx('kwh100'), tx('sEnS'))}
-      ${stat(tx('mF'), nf(o.sF) + delta(o, x => x.sF, 0), tx('sFlexS', pct(nf(o.flex * 100)), pct(nf(o.land * 100))))}
+      ${stat(tx('mF'), nf(o.sF) + delta(o, x => x.sF, 0), tx('sFlexS', uTon(o.light.t), use(o.light), uTon(o.heavy.t), use(o.heavy), grade(job().hill), o.heavy.hill ? uSpeed(o.heavy.hill) : tx('noGo')))}
+      ${stat(tx('mD'), nf(o.sD) + delta(o, x => x.sD, 0), tx('sWheelS', nf(imp() ? o.shifts : o.shifts / 1.609344), dist100(), uSpeed(job().v), isFinite(o.acc) ? nf(o.acc) : '–', grade(job().hill), uSpeed(o.down)))}
       ${stat(tx('sPrice'), cash(e.price + o.b[2]), tx('sPriceS', cash(o.b[2])) + (o.cost ? tx(imp() ? 'sCostMi' : 'sCostKm', cash(o.cost * (imp() ? 1.609344 : 1))) : ''))}</div>` : ''}</section>
   ${o.ok ? `<div class="two"><section class="panel"><div class="panel-head"><h2>${tx('cPull')}</h2></div><div class="chart" id="c1"></div>
     <div class="lg"><span><i style="--c:var(--a)"></i>${tx('gCruise')}</span><span><i style="--c:var(--gear)"></i>${tx('gOther')}</span><span><i style="--c:var(--flat)"></i>${tx('gFlat')}</span><span><i class="d" style="--c:var(--hill)"></i>${tx('gHill', grade(+S.hill))}</span></div></section>
@@ -211,7 +216,7 @@ function detail() {
   <div class="table-shell"><div class="table-scroll"><table class="grid dense"><thead><tr><th>${tx('engine')}</th><th>${tx('box')}</th>${['axle', 'thRpm', 'thTop', 'thHill', 'thFuel', 'thPrice', 'thMark'].map(x => `<th class="num">${tx(x)}</th>`).join('')}</tr></thead><tbody>
     ${alt.map((x, i) => `<tr data-i="${i}" tabindex="0" class="${x.ei === o.ei && x.b === o.b ? 'on' : ''}"><td class="cell-main">${esc(D.E[x.ei].n)}</td><td>${esc(D.G[x.b[0]].n)}</td><td class="num">${axle(x.b)}</td><td class="num">${nf(x.rpm)}</td><td class="num">${pct(nf(x.top, 1))}</td><td class="num">${uSpeed(x.hill)}</td><td class="num">${x.fuel ? uFuel(x.fuel) : tx('electric')}</td><td class="num">${cash(D.E[x.ei].price + x.b[2])}</td><td class="num">${nf(x.score[k])}</td></tr>`).join('')}</tbody></table></div></div>
   <section class="panel" style="margin-top:16px"><details class="how"><summary>${tx('how')}</summary><ul>${[tx('h.data', nf(ref.list.length)), tx('h.mass') + (truck().like ? tx('h.like') : ''), tx('h.drag', nf(wheel(truck()), 3)), tx('h.gear'), tx('h.fuel'),
-      tx('h.eco', dist(job().km), cash(job().fp, 2)), tx('h.str')].map(x => `<li>${x}</li>`).join('')}</ul></details></section>`;
+      tx('h.eco', dist(job().km), imp() ? tx('prGal', cash(job().fp * 3.785412, 2)) : tx('prL', cash(job().fp, 2))), tx('h.load'), tx('h.wheel'), tx('h.str')].map(x => `<li>${x}</li>`).join('')}</ul></details></section>`;
   $('dE').onchange = ev => { cur = measure(+ev.target.value, o.b); draw(); };
   $('dG').onchange = ev => { const c = st.b.filter(b => b[0] === +ev.target.value), want = o.b[1] * g.r[g.r.length - 1];   // keep the cruise rpm as near as possible
     const rt = D.G[+ev.target.value].r, l = rt[rt.length - 1]; cur = measure(o.ei, c.reduce((a, b) => Math.abs(b[1] * l - want) < Math.abs(a[1] * l - want) ? b : a)); draw(); };
@@ -267,15 +272,28 @@ function chartEngine(o, e, g) {
   hover(box, W, X, px => x0 + (px - L) / (W - L - 8) * (xmax - x0), n => n < x0 || n > xmax ? '' : `<b>${nf(n)} ${tx('rpm')}</b>${nf(T(n))} ${tx('nm')}<br>${nf(T(n) * n / 9549.2966)} ${tx('kw')} (${nf(T(n) * n / 9549.2966 / .7457)} hp)`);
 }
 
+// Nothing fits: buttons with the conditions that are in the way
+let found = [];
+const WAY = { kind: () => tx('box') + ': ' + tx('kAny'), ret: () => tx('ret') + ': ' + tx('rAny'), engine: () => tx('pinE') + ': ' + tx('anyE'), box: () => tx('pinB') + ': ' + tx('kAny'),
+  fuel: () => tx('fuel') + ': ' + tx('fAny'), rated: () => tx('wOff', tx('rated')), tuned: () => tx('tuned') };
+function nothing() {
+  found = ways(truck(), set(), job(), filter());
+  if (!found.length) return tx('noneW');
+  return tx(Object.keys(found[0].ch).length > 1 ? 'none2' : 'noneS') + `<div class="ways">${found.map((w, i) => { const o = rank(w.res, S.k, 1)[0];
+    return `<button type="button" class="btn" data-w="${i}">${Object.entries(w.ch).map(([k, v]) => esc(WAY[k](v))).join(' + ')}<small>${tx('wBest', esc(D.E[o.ei].n), esc(o.b[3]))}</small></button>`; }).join('')}</div>`;
+}
+$('detail').addEventListener('click', ev => { const b = ev.target.closest('[data-w]'); if (!b) return;
+  for (const [k, v] of Object.entries(found[+b.dataset.w].ch)) S[k] = v == null ? '' : v; all(); });
+
 function draw() {
   document.body.className = 's-' + STRATS[S.k].id; save(); recom = pick[S.k]; if (!cur) cur = recom; cards();
-  if (!recom) { $('cards').innerHTML = ''; $('detail').innerHTML = `<section class="panel empty"><b>${tx('none')}</b>${tx('noneS')}</section>`; return; }
+  if (!recom) { $('cards').innerHTML = ''; $('detail').innerHTML = `<section class="panel empty"><b>${tx('none')}</b>${nothing()}</section>`; return; }
   detail();
 }
 // A pinned engine or box is also compared with everything else that fits the conditions (ref)
 function calc() { const f = filter(), J = job(); res = ref = search(truck(), set(), J, f);
   if (f.engine != null || f.box) { ref = search(truck(), set(), J, { ...f, engine: null, box: '' }); ref.best = Math.min(ref.best, res.best);
-    for (const o of res.list) marks(o, D.E[o.ei], D.G[o.b[0]], J, ref.best, res.best); }
+    for (const o of res.list) marks(o, D.E[o.ei], D.G[o.b[0]], J, ref.best, ref.top, res.best, res.reach); }
   pick = STRATS.map((_, k) => rank(res, k, 1)[0]); cur = null; draw(); }
 function all() { controls(); calc(); }
 let raf;
