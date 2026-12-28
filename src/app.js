@@ -202,7 +202,7 @@ function detail() {
       ${stat(tx('sHill'), (o.hill ? uSpeed(o.hill) : tx('noGo')) + delta(o, x => x.hill / (imp() ? 1.609344 : 1), 0), o.hill ? tx('sHillS', o.hillGear, nf(o.hillRpm)) : '')}
       ${stat(tx('sStart'), pct(o.start >= 60 ? tx('over60') : nf(o.start)), tx('sStartS'))}
       ${o.fuel ? stat(tx('sFuel'), uFuel(o.fuel) + delta(o, x => 100 * x.fuel / recom.fuel, 1, pct('')), tx('sFuelS', uFuel(o.game))) : stat(tx('sEn'), nf(o.kw / job().v * 100) + ' ' + tx('kwh100'), tx('sEnS'))}
-      ${stat(tx('mF'), nf(o.sF) + delta(o, x => x.sF, 0), tx('sFlexS', uTon(o.light.t), use(o.light), uTon(o.heavy.t), use(o.heavy), grade(job().hill), o.heavy.hill ? uSpeed(o.heavy.hill) : tx('noGo')))}
+      ${stat(tx('mF'), nf(o.sF) + delta(o, x => x.sF, 0), tx('sFlexS', uTon(o.light.t), use(o.light), uTon(o.heavy.t), use(o.heavy), o.heavy.hill ? uSpeed(o.heavy.pace) : tx('noGo')))}
       ${stat(tx('mD'), nf(o.sD) + delta(o, x => x.sD, 0), tx('sWheelS', nf(imp() ? o.shifts : o.shifts / 1.609344), dist100(), uSpeed(job().v), isFinite(o.acc) ? nf(o.acc) : '–', grade(job().hill), uSpeed(o.down)))}
       ${stat(tx('sPrice'), cash(e.price + o.b[2]), tx('sPriceS', cash(o.b[2])) + (o.cost ? tx(imp() ? 'sCostMi' : 'sCostKm', cash(o.cost * (imp() ? 1.609344 : 1))) : ''))}</div>` : ''}</section>
   ${o.ok ? `<div class="two"><section class="panel"><div class="panel-head"><h2>${tx('cPull')}</h2></div><div class="chart" id="c1"></div>

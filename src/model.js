@@ -91,10 +91,10 @@ function evaluate(e, g, d, job, R, ent = entry(e, g), brief = false) {   // brie
   // Start: clutch closes at 800 rpm (or idle if higher). Converter multiplies the torque.
   const Fs = torque(e, r[0], Math.max(D.clutch, e.idle || 0)) * (g.stall || 1) * r[0] * d * D.road.eta / R;
   o.start = 100 * Math.tan(Math.asin(Math.min(.7, Math.max(0, Fs / (m * G0) - D.road.crr))));
-  if (brief) return o;
+  if (brief) { rolling(o, e, g, d, job, R, c); return o; }
   // Highest steady speed on the usual grade, in any gear of the working range
   o.rollV = 0; for (let v = job.v; v >= 3; v -= 1) if (hf(v)[1] >= drag(m, v, job.roll)) { o.rollV = v; break; }
-  atWheel(o, e, g, d, job, R, c);
+  rolling(o, e, g, d, job, R, c); atWheel(o, e, g, d, job, R);
   return o;
 }
 
@@ -105,11 +105,11 @@ function loads(o, e, g, d, truck, job, R, ent) {
   o.light = one(Math.min(job.empty, job.t), job.v);
   o.heavy = one(Math.max(job.t, h ? h.t : 0), h ? Math.min(job.v, h.v) : job.v);
 }
-// The best values of all setups for one truck: lowest cost with each load, highest speed on the steepest hill with the heavy load, and on the usual grade
+// The best values of all setups for one truck: lowest cost with each load, highest mean speed on the rolling road with the heavy load, highest speed on the usual grade
 function topOf(list) {
-  const t = { light: Infinity, heavy: Infinity, hill: 0, rollV: 0 };
+  const t = { light: Infinity, heavy: Infinity, pace: 0, rollV: 0 };
   for (const o of list) { if (o.light.cost) t.light = Math.min(t.light, o.light.cost); if (o.heavy.cost) t.heavy = Math.min(t.heavy, o.heavy.cost);
-    if (o.heavy.ok) t.hill = Math.max(t.hill, o.heavy.hill); t.rollV = Math.max(t.rollV, o.rollV); }
+    if (o.heavy.ok) t.pace = Math.max(t.pace, o.heavy.hill ? o.heavy.pace : 0); t.rollV = Math.max(t.rollV, o.rollV); }
   return t;
 }
 
@@ -121,9 +121,9 @@ const SHIFT = { m: 1, a: .5, c: .25, e: 0 };
 // Auxiliary brakes, telemetry of 2026-12-25 (one truck, Peterbilt 389, MX-13 455, axle 3.55): retarder 1290 N for each m/s at share 0.85,
 // it follows the propeller shaft; engine brake 3650 Nm. Other trucks: scaled by axle, and by volume x engine_brake + resistance
 const RET = 1290 / .85 / (3.55 * 3.55), EBR = 3650 / (258 + 67.8217 * 12.9 * 1.5);
-function atWheel(o, e, g, d, job, R, c) {
+// Shifts and mean speed on the rolling road. One shift can jump over gears, but not more than a ratio step of about 1.45
+function rolling(o, e, g, d, job, R, c) {
   const r = g.r, N = r.length, m = job.t * 1000, K = r.map(x => rpmAt(1, x * d, R)), lo = r.map((x, k) => lower(e, k, N)), pw = e.pw[1];
-  // Shifts and mean speed on the rolling road. One shift can jump over gears, but not more than a ratio step of about 1.45
   let v = job.v, n = 0, time = 50 / job.v, i = c;
   for (const [part, hills] of ROAD) {
     let ok = false;
@@ -136,6 +136,9 @@ function atWheel(o, e, g, d, job, R, c) {
     time += hills / v + hills / job.v;
   }
   o.shifts = n; o.pace = 100 / time;
+}
+function atWheel(o, e, g, d, job, R) {
+  const r = g.r, N = r.length, m = job.t * 1000, K = r.map(x => rpmAt(1, x * d, R)), pw = e.pw[1], n = o.shifts;
   // From standstill to cruise at full throttle on a flat road, with the time of the shifts
   const F1 = force(e, r[0], d, Math.max(D.clutch, e.idle || 0), R), STEP = 4; let t = 0, last = 0;
   for (let u = STEP / 2; u < job.v; u += STEP) { let f = 0, b = 0;
@@ -172,14 +175,18 @@ const reachOf = (list, job) => list.reduce((a, o) => o.hill && o.gear === o.N &&
 // Three marks 0-100, then faults that are the same for every strategy
 // reach = best grade in top gear of all setups in the list, 0 = not known
 // best = lowest cost of all engines for this truck. own = lowest cost inside the pinned choice: it sets the order and o.rel, or an expensive pinned engine has economy 0 everywhere
+// Points for each 1 % of mean speed lost with the heavy load
+const SLOW = 4;
 // top = topOf() of all setups for this truck
 function marks(o, e, g, job, best, top, own = best, reach = 0) {
   o.cost = cost(o, e, job);
   const dear = (c, b, k = 8) => c ? clamp(100 - k * 100 * (c / b - 1)) : 50, rel = dear(o.cost, own);
   o.sE = dear(o.cost, best);
   o.sP = 100 * (.6 * o.hill / job.v + .4 * Math.min(1, o.top / 3));
-  // Light: cost. Heavy: 0.3 cost, 0.7 speed on the steepest hill. The product: a setup that is bad with one of the two loads is not adaptable
-  const L = o.light.ok ? dear(o.light.cost, top.light, 2) : 0, H = o.heavy.ok && top.hill ? .3 * dear(o.heavy.cost, top.heavy, 2) + 70 * o.heavy.hill / top.hill : 0;
+  // Light: cost. Heavy: cost, and mean speed on the whole rolling road (one hill alone shows only which gear is by chance the fastest there).
+  // The product: a setup that is bad with one of the two loads is not adaptable
+  const L = o.light.ok ? dear(o.light.cost, top.light, 2) : 0;
+  const H = o.heavy.ok && o.heavy.hill && top.pace ? .3 * dear(o.heavy.cost, top.heavy, 2) + .7 * clamp(100 - SLOW * 100 * (1 - o.heavy.pace / top.pace)) : 0;
   o.sL = L; o.sH = H; o.sF = Math.sqrt(L * H);
   const F = [];
   if (o.start < job.start) F.push(['start', 40 * (1 - o.start / job.start) + 5]);
