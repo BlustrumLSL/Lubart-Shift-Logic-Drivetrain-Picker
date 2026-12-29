@@ -1,6 +1,6 @@
 // Page code. The calculation is in model.js, all words are in lang.js.
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const nf = (x, d = 0) => x.toLocaleString(LANGS[LI][2], { minimumFractionDigits: d, maximumFractionDigits: d });
+const NF = {}, nf = (x, d = 0) => (NF[LANGS[LI][2] + d] = NF[LANGS[LI][2] + d] || new Intl.NumberFormat(LANGS[LI][2], { minimumFractionDigits: d, maximumFractionDigits: d })).format(x);
 const KEY = 'lsl-picker', DEF = { game: 'ETS2', truck: 'daf.2021', sc: 'flat', fuel: 'any', fa: 1, kind: '', ret: 'any', rated: 1, tuned: 0, unit: '', engine: '', box: '', k: 1, c: '', oc: 0, tr: '', ot: 0, tm: 7, ch: 0, km: '' };
 let S = { ...DEF }, res, ref, pick = [], cur, recom;
 const ICON = {
@@ -94,7 +94,10 @@ function texts() {
   seg('lang', LANGS, LANGS[LI][0]); sources();
   $('lang').onclick = e => { const b = e.target.closest('button'); if (!b) return; setLang(b.dataset.v); texts(); if (D.T.length) { controls(); draw(); } $('lang').querySelector('.on').focus(); };
 }
-function save() { const q = new URLSearchParams(S).toString(); try { localStorage.setItem(KEY, JSON.stringify(S)); history.replaceState(null, '', '#' + q); } catch (e) { } }
+let sv;
+function save() { clearTimeout(sv); sv = setTimeout(saveNow, 300); }   // not at each step of a slider: the browser limits this
+addEventListener('pagehide', () => saveNow());
+function saveNow() { clearTimeout(sv); const q = new URLSearchParams(S).toString(); try { localStorage.setItem(KEY, JSON.stringify(S)); history.replaceState(null, '', '#' + q); } catch (e) { } }
 
 const seg = (id, opts, val, fn) => { $(id).innerHTML = opts.map(([v, l]) => `<button type="button" aria-pressed="${v === val}" class="${v === val ? 'on' : ''}" data-v="${v}">${l}</button>`).join('');
   $(id).onclick = e => { const b = e.target.closest('button'); if (b) { fn(b.dataset.v); all(); } }; };
@@ -277,7 +280,6 @@ let found = [];
 const WAY = { kind: () => tx('box') + ': ' + tx('kAny'), ret: () => tx('ret') + ': ' + tx('rAny'), engine: () => tx('pinE') + ': ' + tx('anyE'), box: () => tx('pinB') + ': ' + tx('kAny'),
   fuel: () => tx('fuel') + ': ' + tx('fAny'), rated: () => tx('wOff', tx('rated')), tuned: () => tx('tuned') };
 function nothing() {
-  found = ways(truck(), set(), job(), filter());
   if (!found.length) return tx('noneW');
   return tx(Object.keys(found[0].ch).length > 1 ? 'none2' : 'noneS') + `<div class="ways">${found.map((w, i) => { const o = rank(w.res, S.k, 1)[0];
     return `<button type="button" class="btn" data-w="${i}">${Object.entries(w.ch).map(([k, v]) => esc(WAY[k](v))).join(' + ')}<small>${tx('wBest', esc(D.E[o.ei].n), esc(o.b[3]))}</small></button>`; }).join('')}</div>`;
@@ -290,15 +292,26 @@ function draw() {
   if (!recom) { $('cards').innerHTML = ''; $('detail').innerHTML = `<section class="panel empty"><b>${tx('none')}</b>${nothing()}</section>`; return; }
   detail();
 }
-// A pinned engine or box is also compared with everything else that fits the conditions (ref)
-function calc() { const f = filter(), J = job(); res = ref = search(truck(), set(), J, f);
-  if (f.engine != null || f.box) { ref = search(truck(), set(), J, { ...f, engine: null, box: '' }); ref.best = Math.min(ref.best, res.best);
-    for (const o of res.list) marks(o, D.E[o.ei], D.G[o.b[0]], J, ref.best, ref.top, res.best, res.reach); }
-  pick = STRATS.map((_, k) => rank(res, k, 1)[0]); cur = null; draw(); }
+// A pinned engine or box is also compared with everything else that fits the conditions (ref). Nothing fits: also the way out
+function* steps() { const f = filter(), J = job(), t = truck(), r = yield* searchSteps(t, t, J, f), out = { res: r, ref: r, found: [] };
+  if (f.engine != null || f.box) { const a = out.ref = yield* searchSteps(t, t, J, { ...f, engine: null, box: '' }); a.best = Math.min(a.best, r.best);
+    for (const o of r.list) marks(o, D.E[o.ei], D.G[o.b[0]], J, a.best, a.top, r.best, r.reach); }
+  if (!r.list.length) out.found = yield* waysSteps(t, t, J, f);
+  out.pick = STRATS.map((_, k) => rank(r, k, 1)[0]); return out; }
+function show(x) { ({ res, ref, found, pick } = x); cur = null; draw(); }
+let turn = 0, busy = false, again = false;
+function calc() { turn++; again = false; show(whole(steps())); }
+// While a slider moves: calculate in parts of 6 ms, so that the slider stays smooth. A change during the calculation starts it again after the end
+const pause = (() => { const c = new MessageChannel(); let go; c.port1.onmessage = () => go(); return () => new Promise(f => { go = f; c.port2.postMessage(0); }); })();
+async function flow() {
+  if (busy) { again = true; return; } busy = true;
+  try { do { again = false; const id = ++turn, it = steps(); let x, t = performance.now();
+      while (id === turn && !(x = it.next()).done) if (performance.now() - t > 6) { await pause(); t = performance.now(); }
+      if (id === turn) show(x.value); await new Promise(f => requestAnimationFrame(f)); } while (again); } finally { busy = false; }
+}
 function all() { controls(); calc(); }
-let raf;
-const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(calc); };
-$('c').oninput = ev => { const x = +ev.target.value, top = +ev.target.max; S.c = x >= top - 1e-6 ? top : imp() ? Math.round(x * LB / 500) * 500 / LB : Math.round(x * 2) / 2; S.oc = 1; $('cT').value = uNum(S.c); const v = x; sumUI(); ev.target.value = v; soon(); };
+const soon = flow;
+$('c').oninput = ev => { const x = +ev.target.value, top = +ev.target.max; const c = x >= top - 1e-6 ? top : imp() ? Math.round(x * LB / 500) * 500 / LB : Math.round(x * 2) / 2; if (c === S.c) return; S.c = c; S.oc = 1; $('cT').value = uNum(c); sumUI(); ev.target.value = x; soon(); };
 $('cT').oninput = ev => { const x = read(ev.target.value); if (x == null) return; S.c = x; S.oc = 1; sumUI(); soon(); };
 $('tmT').oninput = ev => { const x = read(ev.target.value); if (x == null) return; S.tm = x; S.oc = 1; sumUI(); soon(); };
 for (const id of ['cT', 'tmT']) { $(id).onfocus = ev => ev.target.select(); $(id).onchange = () => loadUI(); $(id).onkeydown = ev => { if (ev.key === 'Enter') ev.target.blur(); }; }
@@ -309,7 +322,7 @@ $('tr').onchange = ev => { const v = ev.target.value, t = D.tr[S.game].find(x =>
 $('tv').onchange = ev => { S.tr = ev.target.value; S.ot = 1; fit(); loadUI(); calc(); };
 $('ch').onchange = ev => { S.ch = +ev.target.value; fit(); loadUI(); calc(); };
 for (const id of ['v', 'hill', 'roll', 'start']) $(id).oninput = ev => { let x = +ev.target.value;
-  if (id === 'v') x = imp() ? Math.round(x / 1.609344) * 1.609344 : Math.round(x); S[id] = x; outputs(); soon(); };
+  if (id === 'v') x = imp() ? Math.round(x / 1.609344) * 1.609344 : Math.round(x); if (x === S[id]) return; S[id] = x; outputs(); soon(); };
 $('truck').onchange = ev => { const was = cls(); S.truck = ev.target.value; S.ch = 0; S.engine = S.box = ''; S.kind = ''; clean(); if (was !== cls()) { S.oc = S.ot = 0; S.tr = ''; useScenario(''); } fit(); all(); };
 for (const id of ['fuel', 'kind', 'ret', 'engine', 'box', 'km']) $(id).onchange = ev => { S[id] = ev.target.value; calc(); };
 for (const id of ['rated', 'tuned']) $(id).onchange = ev => { S[id] = +ev.target.checked; calc(); };
