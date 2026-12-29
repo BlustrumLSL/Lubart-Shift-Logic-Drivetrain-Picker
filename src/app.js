@@ -155,14 +155,14 @@ const use = x => !x.ok ? tx('noGo') : x.fuel ? uFuel(x.fuel) : nf(x.kw / x.v * 1
 const dist100 = () => tx(imp() ? 'per100mi' : 'per100km');
 const bar = (l, v) => `<div><span>${l}</span><i><b style="width:${v.toFixed(0)}%"></b></i><span>${v.toFixed(0)}</span></div>`;
 function cards() {
-  $('cards').innerHTML = STRATS.map((s, k) => { const o = pick[k]; if (!o) return ''; const e = D.E[o.ei], g = D.G[o.b[0]], bad = ['hill', 'start', 'rate'].map(n => o.faults.find(f => f[0] === n)).find(Boolean);
+  $('cards').innerHTML = STRATS.map((s, k) => { const o = pick[k]; if (!o) return ''; const e = D.E[o.ei], g = D.G[o.b[0]], bad = ['hill', 'need', 'start', 'rate'].map(n => o.faults.find(f => f[0] === n)).find(Boolean);
     return `<button type="button" class="pick s-${s.id}" role="radio" aria-checked="${k === S.k}" data-k="${k}"><span class="ttl">${tx('st.' + s.id)}${icon(s.id)}</span>${gauge(o, e)}<span class="rpm">${nf(o.rpm)} <small>${tx('atCruise')}</small></span><span class="eng">${esc(e.n)}</span><span class="gb">${esc(g.n)}</span>
       <span class="ax"><small>${tx('axleLow')}</small>${axle(o.b)}</span><span class="bars">${bar(tx('mE'), o.sE)}${bar(tx('mP'), o.sP)}${bar(tx('mF'), o.sF)}${bar(tx('mD'), o.sD)}</span>${bad ? `<span class="no">✕ ${tx('no.' + bad[0])}</span>` : ''}</button>`; }).join('');
   $('cards').onclick = e => { const b = e.target.closest('.pick'); if (b) { S.k = +b.dataset.k; cur = null; draw(); } };
 }
 
 function measure(ei, b) { const e = prepEngine(D.E[ei]), g = D.G[b[0]], o = evaluate(e, g, b[1], job(), wheel(truck())); o.ei = ei; o.b = b;
-  if (o.ok) { loads(o, e, g, b[1], truck(), job(), wheel(truck())); const c = cost(o, e, job()) || Infinity; marks(o, e, g, job(), Math.min(ref.best, c), ref.top, Math.min(res.best, c), res.reach); } return o; }
+  if (o.ok) { loads(o, e, g, b[1], truck(), job(), wheel(truck())); const c = cost(o, e, job()) || Infinity; marks(o, e, g, job(), Math.min(ref.best, c), ref.top, Math.min(res.best, c), res.reach, ref.gate, res.top); } return o; }
 const FAULT = {
   start: o => ['bad', tx('f.start', pct(nf(o.start)), pct(nf(+S.start)))],
   roll: o => o.reach ? ['warn', tx('f.rollMax', pct(nf(o.top, 1)), pct(nf(+S.roll, 1)), pct(nf(o.reach, 1)))] : ['warn', tx('f.roll', pct(nf(o.top, 1)), pct(nf(+S.roll, 1)))],
@@ -171,6 +171,16 @@ const FAULT = {
   rate: (o, e, g) => ['bad', tx('f.rate', nf(e.nm), nf(g.nm))],
   ret: () => ['info', tx('f.ret')],
   hill: () => ['bad', tx('f.hill')] };
+
+// Minimum requirements: what this setup does not meet, and the list for the load of the page
+const hp = kw => nf(kw / .73549875), upg = g => pct(nf(g, g % 1 ? 2 : 0));
+const MISS = { kw: m => tx('f.nKw', hp(m[1]), hp(m[2])), start: m => tx('f.nStart', pct(nf(m[1], 1)), pct(nf(m[2]))), up: m => tx('f.nUp', upg(m[3]), m[1] ? uSpeed(m[1]) : tx('noGo'), uSpeed(m[2])),
+  t30: m => tx('f.nT', uSpeed(48.28032), isFinite(m[1]) ? nf(m[1]) : '∞', nf(m[2])), t60: m => tx('f.nT', uSpeed(96.56064), isFinite(m[1]) ? nf(m[1]) : '∞', nf(m[2])) };
+const missNotes = o => o.miss.filter(m => m[0] !== 'start' || !o.faults.some(f => f[0] === 'start')).map(m => ['bad', MISS[m[0]](m)]).concat(o.gate > 0 && o.def <= o.gate + .02 ? [['info', tx('f.nNone')]] : []);
+function needLine() { const J = job(), q = needs(truck(), J), l = [];
+  if (q.kw) l.push(tx('nKw', hp(q.kw))); for (const u of q.up) l.push(tx('nUp', uSpeed(u.v), upg(u.grade))); if (q.start) l.push(tx('nStart', pct(nf(q.start))));
+  if (q.t30) l.push(tx('nT', uSpeed(48.28032), nf(q.t30))); if (q.t60) l.push(tx('nT', uSpeed(96.56064), nf(q.t60)));
+  return `<p class="need">${tx(S.game === 'ATS' ? 'nUS' : 'nEU', uTon(J.t), l.join('; '))}</p>`; }
 
 function why(o) {
   const J = job(), res = o.hill >= J.v - .01 && o.hillGear === o.gear ? tx('whySame', grade(J.hill)) : o.hill >= J.v - .01 ? tx('whyFull', grade(J.hill), o.hillGear) : o.hill ? tx('whySlow', grade(J.hill), uSpeed(o.hill), o.hillGear) : '';
@@ -184,7 +194,7 @@ function detail() {
   const boxes = [...new Set(st.b.filter(b => fits(e, D.G[b[0]])).map(b => b[0]))].map(i => [i, D.G[i].n + (D.G[i].rt ? ' · ' + tx('retTag') : '')]).sort(byName);
   const sib = st.b.filter(b => b[0] === o.b[0]).sort((a, b) => a[1] - b[1]), own = o !== recom;
   const all = sib.map(b => b === o.b ? o : measure(o.ei, b)), top = Math.max(...all.map(x => x.ok ? x.rel[k] : 0));
-  const notes = !o.ok ? [['bad', tx('noCruise')]] : o.faults.map(f => FAULT[f[0]](o, e, g));
+  const notes = !o.ok ? [['bad', tx('noCruise')]] : o.faults.flatMap(f => f[0] === 'need' ? missNotes(o) : [FAULT[f[0]](o, e, g)]);
   if (o.ok && !notes.length) notes.push(['good', tx('allOk')]);
   if (!g.nm) notes.push(['info', tx('noRate')]); else if (g.q) notes.push(['info', tx('codeRate', nf(g.nm))]);
   const stat = (l, v, s) => `<div class="stat"><div class="lbl">${l}</div><div class="val">${v.replace(new RegExp(` (${tx('kwh100')}|${tx('kmh')}|${tx('l100')}|mph|mpg)`), ' <small>$1</small>')}</div><div class="sub">${s}</div></div>`;
@@ -198,7 +208,7 @@ function detail() {
     <div class="build"><div class="field"><label for="dE">${tx('engine')}</label><select class="select filled" id="dE">${opts(engines, o.ei)}</select></div>
       <div class="field"><label for="dG">${tx('box')}</label><select class="select filled" id="dG">${opts(boxes, o.b[0])}</select></div>
       <div class="field"><label for="dA">${tx('axle')}</label><select class="select filled" id="dA">${opts(sib.map((b, i) => [i, axle(b)]), sib.indexOf(o.b))}</select></div></div>
-    ${o.ok ? `<p class="why">${why(o)}</p>` : ''}<div class="notes">${notes.map(n => `<span class="badge ${n[0]}">${n[1]}</span>`).join('')}</div>
+    ${o.ok ? `<p class="why">${why(o)}</p>` : ''}<div class="notes">${notes.map(n => `<span class="badge ${n[0]}">${n[1]}</span>`).join('')}</div>${o.ok ? needLine() : ''}
     ${o.ok ? `<div class="facts">
       ${stat(tx('sRpm'), nf(o.rpm) + delta(o, x => x.rpm, 0), tx('sRpmS', o.gear, o.N) + (o.gear > 1 ? tx('sRpmF', uSpeed(o.from)) : ''))}
       ${stat(tx('sTop'), pct(nf(o.top, 1)) + delta(o, x => x.top, 1), tx('sTopS'))}
@@ -218,8 +228,8 @@ function detail() {
   <div class="sec-label">${tx('others', short)}</div>
   <div class="table-shell"><div class="table-scroll"><table class="grid dense"><thead><tr><th>${tx('engine')}</th><th>${tx('box')}</th>${['axle', 'thRpm', 'thTop', 'thHill', 'thFuel', 'thPrice', 'thMark'].map(x => `<th class="num">${tx(x)}</th>`).join('')}</tr></thead><tbody>
     ${alt.map((x, i) => `<tr data-i="${i}" tabindex="0" class="${x.ei === o.ei && x.b === o.b ? 'on' : ''}"><td class="cell-main">${esc(D.E[x.ei].n)}</td><td>${esc(D.G[x.b[0]].n)}</td><td class="num">${axle(x.b)}</td><td class="num">${nf(x.rpm)}</td><td class="num">${pct(nf(x.top, 1))}</td><td class="num">${uSpeed(x.hill)}</td><td class="num">${x.fuel ? uFuel(x.fuel) : tx('electric')}</td><td class="num">${cash(D.E[x.ei].price + x.b[2])}</td><td class="num">${nf(x.score[k])}</td></tr>`).join('')}</tbody></table></div></div>
-  <section class="panel" style="margin-top:16px"><details class="how"><summary>${tx('how')}</summary><ul>${[tx('h.data', nf(ref.list.length)), tx('h.mass') + (truck().like ? tx('h.like') : ''), tx('h.drag', nf(wheel(truck()), 3)), tx('h.gear'), tx('h.fuel'),
-      tx('h.eco', dist(job().km), imp() ? tx('prGal', cash(job().fp * 3.785412, 2)) : tx('prL', cash(job().fp, 2))), tx('h.load'), tx('h.wheel'), tx('h.str')].map(x => `<li>${x}</li>`).join('')}</ul></details></section>`;
+  <section class="panel" style="margin-top:16px"><details class="how"><summary>${tx('how')}</summary><ul>${[tx('h.data', nf(ref.list.length)), tx('h.mass') + (truck().like ? tx('h.like') : ''), tx('h.drag', nf(wheel(truck()), 3)), tx('h.need'), tx('h.gear'), tx('h.fuel'),
+      tx('h.eco', dist(job().km), imp() ? tx('prGal', cash(job().fp * 3.785412, 2)) : tx('prL', cash(job().fp, 2))), tx('h.load'), tx('h.wheel'), tx('h.str', cash(HOUR[S.game]))].map(x => `<li>${x}</li>`).join('')}</ul></details></section>`;
   $('dE').onchange = ev => { cur = measure(+ev.target.value, o.b); draw(); };
   $('dG').onchange = ev => { const c = st.b.filter(b => b[0] === +ev.target.value), want = o.b[1] * g.r[g.r.length - 1];   // keep the cruise rpm as near as possible
     const rt = D.G[+ev.target.value].r, l = rt[rt.length - 1]; cur = measure(o.ei, c.reduce((a, b) => Math.abs(b[1] * l - want) < Math.abs(a[1] * l - want) ? b : a)); draw(); };
@@ -295,7 +305,7 @@ function draw() {
 // A pinned engine or box is also compared with everything else that fits the conditions (ref). Nothing fits: also the way out
 function* steps() { const f = filter(), J = job(), t = truck(), r = yield* searchSteps(t, t, J, f), out = { res: r, ref: r, found: [] };
   if (f.engine != null || f.box) { const a = out.ref = yield* searchSteps(t, t, J, { ...f, engine: null, box: '' }); a.best = Math.min(a.best, r.best);
-    for (const o of r.list) marks(o, D.E[o.ei], D.G[o.b[0]], J, a.best, a.top, r.best, r.reach); }
+    for (const o of r.list) marks(o, D.E[o.ei], D.G[o.b[0]], J, a.best, a.top, r.best, r.reach, a.gate, r.top); }
   if (!r.list.length) out.found = yield* waysSteps(t, t, J, f);
   out.pick = STRATS.map((_, k) => rank(r, k, 1)[0]); return out; }
 function show(x) { ({ res, ref, found, pick } = x); cur = null; draw(); }
